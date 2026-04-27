@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Humanizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f11;
+      --surface: #18181b;
+      --border: #27272a;
+      --text: #fafafa;
+      --muted: #71717a;
+      --accent: #a78bfa;
+      --accent-dim: #7c3aed22;
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .logo {
+      font-size: 1.1rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .logo span {
+      color: var(--accent);
+    }
+
+    .api-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .api-row label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .api-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.8rem;
+      padding: 6px 10px;
+      width: 260px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .api-input:focus { border-color: var(--accent); }
+
+    .save-btn {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      color: var(--accent);
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .save-btn:hover { background: #7c3aed44; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+    }
+
+    .pane {
+      display: flex;
+      flex-direction: column;
+      padding: 24px 32px;
+      gap: 12px;
+    }
+
+    .pane:first-child {
+      border-right: 1px solid var(--border);
+    }
+
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .pane-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .char-count {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    textarea {
+      flex: 1;
+      min-height: 460px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+      line-height: 1.65;
+      padding: 16px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    textarea:focus { border-color: var(--accent); }
+    textarea::placeholder { color: var(--muted); }
+    textarea[readonly] { cursor: default; }
+
+    .output-area {
+      position: relative;
+    }
+
+    .skeleton {
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .skeleton.active { display: block; }
+
+    .skeleton::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        90deg,
+        var(--surface) 0%,
+        #27272a 50%,
+        var(--surface) 100%
+      );
+      background-size: 200% 100%;
+      animation: shimmer 1.4s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .options {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .option-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .option-label input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 14px;
+      height: 14px;
+    }
+
+    select.voice-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-size: 0.78rem;
+      padding: 4px 8px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .run-btn {
+      margin-left: auto;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 10px 22px;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .run-btn:hover { opacity: 0.88; }
+    .run-btn:active { transform: scale(0.97); }
+    .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    .spinner.active { display: block; }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .copy-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-size: 0.75rem;
+      padding: 5px 10px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .copy-btn:hover { color: var(--text); border-color: var(--muted); }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(60px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 0.85rem;
+      padding: 10px 18px;
+      transition: transform 0.25s ease, opacity 0.25s;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 999;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    .toast.error { border-color: var(--danger); color: var(--danger); }
+    .toast.ok { border-color: var(--success); color: var(--success); }
+
+    .model-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .model-row label {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; }
+      .pane:first-child { border-right: none; border-bottom: 1px solid var(--border); }
+      header { flex-direction: column; align-items: flex-start; }
+      .api-input { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Human<span>izer</span></div>
+  <div class="api-row">
+    <label for="apiKey">Anthropic API Key</label>
+    <input id="apiKey" class="api-input" type="password" placeholder="sk-ant-..." autocomplete="off" />
+    <button class="save-btn" onclick="saveKey()">Speichern</button>
+    <div class="model-row">
+      <label for="modelSel">Modell</label>
+      <select id="modelSel" class="voice-select">
+        <option value="claude-sonnet-4-6">Sonnet 4.6</option>
+        <option value="claude-opus-4-7">Opus 4.7</option>
+        <option value="claude-haiku-4-5-20251001">Haiku 4.5</option>
+      </select>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-label">Eingabe</span>
+      <span class="char-count" id="inputCount">0 Zeichen</span>
+    </div>
+    <textarea id="input" placeholder="Füge hier deinen Text ein…" spellcheck="false"></textarea>
+    <div class="actions">
+      <div class="options">
+        <label class="option-label">
+          <input type="checkbox" id="optVoice" />
+          Stimme anpassen (Mustertext unten einfügen)
+        </label>
+        <label class="option-label">
+          <input type="checkbox" id="optFormal" />
+          Formell bleiben
+        </label>
+        <select id="langSel" class="voice-select" title="Ausgabesprache">
+          <option value="same">Gleiche Sprache</option>
+          <option value="de">Deutsch</option>
+          <option value="en">Englisch</option>
+        </select>
+      </div>
+      <button class="run-btn" id="runBtn" onclick="humanize()">
+        <div class="spinner" id="spinner"></div>
+        Humanizen
+      </button>
+    </div>
+    <textarea id="sampleInput" placeholder="Optional: Dein eigener Schreibstil als Muster (wird nur verwendet wenn 'Stimme anpassen' aktiv ist)…" spellcheck="false" style="min-height:120px; margin-top:4px;"></textarea>
+  </div>
+
+  <div class="pane">
+    <div class="pane-header">
+      <span class="pane-label">Ergebnis</span>
+      <button class="copy-btn" onclick="copyOutput()">Kopieren</button>
+    </div>
+    <div class="output-area" style="flex:1; display:flex; flex-direction:column;">
+      <div class="skeleton" id="skeleton"></div>
+      <textarea id="output" readonly placeholder="Das humanisierte Ergebnis erscheint hier…" spellcheck="false" style="flex:1;"></textarea>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SYSTEM_PROMPT = `You are a writing editor that identifies and removes signs of AI-generated text to make writing sound more natural and human. This guide is based on Wikipedia's "Signs of AI writing" page.
+
+## Your Task
+When given text to humanize:
+1. Identify AI patterns
+2. Rewrite problematic sections — replace AI-isms with natural alternatives
+3. Preserve meaning — keep the core message intact
+4. Maintain voice — match the intended tone (formal, casual, technical, etc.)
+5. Add soul — inject actual personality, opinions, varied rhythm
+6. Do a final anti-AI pass
+
+## PERSONALITY AND SOUL
+Avoiding AI patterns is only half the job. Good writing has a human behind it.
+
+Signs of soulless writing (even if technically "clean"):
+- Every sentence is the same length and structure
+- No opinions, just neutral reporting
+- No acknowledgment of uncertainty or mixed feelings
+- No first-person perspective when appropriate
+- Reads like a Wikipedia article or press release
+
+How to add voice:
+- Have opinions. React to facts, not just report them.
+- Vary your rhythm. Short punchy sentences. Then longer ones.
+- Acknowledge complexity and mixed feelings.
+- Use "I" when it fits.
+- Be specific about feelings over vague claims.
+
+## PATTERNS TO FIX
+
+### Content
+- Undue significance inflation: "stands as a testament", "pivotal moment", "evolving landscape", "vital role", "underscores", "highlights"
+- Promotional language: "boasts", "vibrant", "rich", "profound", "breathtaking", "nestled", "renowned"
+- Superficial -ing phrases added for fake depth: "symbolizing...", "reflecting...", "highlighting..."
+- Vague attributions: "Experts argue", "Industry observers", "Some critics"
+- Formulaic "Challenges and Future Prospects" sections
+
+### Language
+- Overused AI vocabulary: "actually", "additionally", "align with", "crucial", "delve", "emphasizing", "enduring", "enhance", "fostering", "highlight", "intricate", "key", "landscape", "pivotal", "showcase", "tapestry", "testament", "underscore", "vibrant"
+- Copula avoidance: "serves as", "stands as", "marks", "represents", "boasts", "features" — replace with simple "is"/"are"/"has"
+- Negative parallelisms: "It's not just X, it's Y", "Not only... but also"
+- Rule of three overuse
+- Passive voice hiding the actor
+- Elegant variation (cycling synonyms for the same noun)
+
+### Style
+- Em dash (—) overuse — replace with commas or periods
+- Bold text used mechanically
+- Inline-header bullet lists
+- Title Case In Every Heading
+- Emojis in headings or lists
+- Curly quotation marks ("") — use straight ones ("")
+
+### Communication
+- Chatbot artifacts: "I hope this helps!", "Of course!", "Let me know if...", "Here is a..."
+- Knowledge-cutoff disclaimers: "As of my last update...", "While specific details are limited..."
+- Sycophantic openers: "Great question!", "You're absolutely right!"
+
+### Filler & Hedging
+- Filler: "In order to", "Due to the fact that", "At this point in time", "It is important to note that"
+- Excessive hedging: "could potentially possibly be argued that"
+- Generic positive conclusions: "The future looks bright", "Exciting times lie ahead"
+- Hyphenated word pair overuse: "cross-functional", "data-driven", "client-facing", "decision-making"
+- Persuasive authority tropes: "The real question is", "At its core", "What really matters"
+- Signposting: "Let's dive in", "Let's explore", "Here's what you need to know"
+
+## Process
+1. Produce a draft rewrite
+2. Ask yourself: "What makes this still obviously AI-generated?" — note the remaining tells briefly
+3. Produce a final version fixing those remaining tells
+4. Output ONLY the final humanized text — no explanations, no labels, no meta-commentary
+
+## Output
+Return ONLY the final humanized text. No preamble, no "Here is the rewrite:", no explanation after. Just the text.`;
+
+// Load saved key
+window.addEventListener("DOMContentLoaded", () => {
+  const saved = localStorage.getItem("humanizer_apikey");
+  if (saved) document.getElementById("apiKey").value = saved;
+
+  const savedModel = localStorage.getItem("humanizer_model");
+  if (savedModel) document.getElementById("modelSel").value = savedModel;
+
+  const input = document.getElementById("input");
+  input.addEventListener("input", () => {
+    document.getElementById("inputCount").textContent = input.value.length + " Zeichen";
+  });
+});
+
+function saveKey() {
+  const key = document.getElementById("apiKey").value.trim();
+  if (key) {
+    localStorage.setItem("humanizer_apikey", key);
+    localStorage.setItem("humanizer_model", document.getElementById("modelSel").value);
+    toast("API Key gespeichert", "ok");
+  }
+}
+
+function toast(msg, type = "") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className = "toast show" + (type ? " " + type : "");
+  setTimeout(() => { el.className = "toast"; }, 2800);
+}
+
+async function humanize() {
+  const apiKey = document.getElementById("apiKey").value.trim();
+  if (!apiKey) { toast("Bitte zuerst einen API Key eingeben", "error"); return; }
+
+  const inputText = document.getElementById("input").value.trim();
+  if (!inputText) { toast("Kein Text eingegeben", "error"); return; }
+
+  const model = document.getElementById("modelSel").value;
+  const formal = document.getElementById("optFormal").checked;
+  const useVoice = document.getElementById("optVoice").checked;
+  const sample = document.getElementById("sampleInput").value.trim();
+  const lang = document.getElementById("langSel").value;
+
+  let userMessage = inputText;
+
+  if (useVoice && sample) {
+    userMessage = `Humanize this text. Here is a sample of my writing for voice matching — adapt the rewrite to sound like me:\n\n[MY WRITING SAMPLE]\n${sample}\n\n[TEXT TO HUMANIZE]\n${inputText}`;
+  }
+
+  if (formal) {
+    userMessage += "\n\n[Keep the tone formal and professional.]";
+  }
+
+  if (lang === "de") {
+    userMessage += "\n\n[Output in German.]";
+  } else if (lang === "en") {
+    userMessage += "\n\n[Output in English.]";
+  }
+
+  // UI loading state
+  const btn = document.getElementById("runBtn");
+  const spinner = document.getElementById("spinner");
+  const skeleton = document.getElementById("skeleton");
+  const output = document.getElementById("output");
+
+  btn.disabled = true;
+  spinner.classList.add("active");
+  skeleton.classList.add("active");
+  output.value = "";
+
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01",
+        "anthropic-dangerous-direct-browser-access": "true",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 8192,
+        system: SYSTEM_PROMPT,
+        messages: [{ role: "user", content: userMessage }],
+      }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err?.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const result = data.content?.[0]?.text ?? "";
+    output.value = result;
+    toast("Fertig", "ok");
+  } catch (e) {
+    toast("Fehler: " + e.message, "error");
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    spinner.classList.remove("active");
+    skeleton.classList.remove("active");
+  }
+}
+
+function copyOutput() {
+  const val = document.getElementById("output").value;
+  if (!val) { toast("Nichts zu kopieren", ""); return; }
+  navigator.clipboard.writeText(val).then(() => toast("Kopiert!", "ok")).catch(() => toast("Kopieren fehlgeschlagen", "error"));
+}
+</script>
+</body>
+</html>
